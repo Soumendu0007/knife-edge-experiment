@@ -1,0 +1,76 @@
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from scipy.optimize import curve_fit
+
+# ----------------------------
+# Gaussian function for derivative fitting
+# ----------------------------
+def gaussian(x, A, x0, sigma):
+    return A * np.exp(-(x - x0)**2 / (2 * sigma**2))
+
+# ----------------------------
+# Load Excel file
+# ----------------------------
+df = pd.read_excel(r'D:\lasr_science\knife_edge_carbide.xlsx', header=None)
+
+# Auto-detect columns
+x = df.iloc[:, 0].values  # Position column (distance)
+y = df.iloc[:, 1].values  # Intensity column (knife-edge power)
+
+# ----------------------------
+# Take derivative of cumulative power
+# ----------------------------
+dy = np.gradient(y, x)
+dy = np.abs(dy)  # Ensure positive derivative
+
+# ----------------------------
+# Fit the Gaussian to derivative data
+# ----------------------------
+# Initial guesses: [Amplitude, Center, Sigma]
+p0 = [np.max(dy), x[np.argmax(dy)], (x[-1] - x[0]) / 10]
+params, cov = curve_fit(gaussian, x, dy, p0=p0)
+
+A_fit, x0_fit, sigma_fit = params
+
+# Calculate FWHM = 2 * sqrt(2 ln 2) * σ
+fwhm =abs( 2 * np.sqrt(2 * np.log(2)) * sigma_fit)
+
+# Calculate Beam Diameter = 2 × FWHM
+beam_diameter = 2 * fwhm
+
+# ----------------------------
+# Plot results
+# ----------------------------
+plt.figure(figsize=(10, 6))
+
+# Top subplot - Knife-edge cumulative power
+plt.subplot(2, 1, 1)
+plt.plot(x, y, 'b-', label='Knife-edge Data')
+plt.xlabel("Position (mm)")
+plt.ylabel("Cumulative Power")
+plt.title("Knife-edge Scan & Gaussian Fit")
+plt.grid()
+plt.legend()
+
+# Bottom subplot - Derivative + Gaussian fit
+plt.subplot(2, 1, 2)
+plt.plot(x, dy, 'g.', label='Derivative Data')
+plt.plot(x, gaussian(x, *params), 'r-', linewidth=2, label='Gaussian Fit')
+plt.xlabel("Position (mm)")
+plt.ylabel("d(Power)/dx")
+plt.grid()
+plt.legend()
+
+plt.tight_layout()
+plt.show()
+
+# ----------------------------
+# Print extracted parameters
+# ----------------------------
+print("\n=== Beam Parameters ===")
+print(f"Peak Amplitude (A): {A_fit:.4f}")
+print(f"Beam Center (x0): {x0_fit:.4f} mm")
+print(f"Sigma (σ): {sigma_fit:.4f} mm")
+print(f"FWHM: {fwhm:.4f} mm")
+print(f"Beam Diameter (2 × FWHM): {beam_diameter:.4f} mm")
